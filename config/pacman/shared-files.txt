@@ -1,0 +1,24 @@
+# いくつものソフトが作り直す、キャッシュや一覧のファイル。パターン(fnmatch)に合うものは、sashimono-base のものにする。
+# 理由: 最後に書いたソフトのものにすると、そのソフトを更新・削除したときに、ほかのソフトの分まで巻き込むため。
+# 場所の指定は、/ から見た相対パス。ビルドの記録(register-report.txt の「別のソフトが上書きしたファイル」)を見て足す。
+usr/share/info/dir
+etc/ld.so.cache
+usr/share/mime/*
+usr/share/applications/mimeinfo.cache
+usr/share/applications/defaults.list
+usr/share/glib-2.0/schemas/gschemas.compiled
+usr/lib/gio/modules/giomodule.cache
+usr/lib/gdk-pixbuf-2.0/*/loaders.cache
+usr/lib/gtk-3.0/*/immodules.cache
+usr/share/icons/*/icon-theme.cache
+usr/share/icons/*/.icon-theme.cache
+usr/share/fonts/*/fonts.dir
+usr/share/fonts/*/fonts.scale
+usr/share/X11/xkb/compiled/*
+usr/lib/udev/hwdb.bin
+etc/udev/hwdb.bin
+usr/lib/girepository-1.0/*.typelib.cache
+usr/share/man/whatis
+var/cache/man/*
+etc/hosts
+usr/lib/perl5/*/core_perl/perllocal.pod

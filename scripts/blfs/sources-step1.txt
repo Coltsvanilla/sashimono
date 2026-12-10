@@ -1,0 +1,9 @@
+# 01-tools.sh のソース(wget が入る前に必要なもの)。URL  MD5。build-all.sh がホストの wget で先に取る。
+https://www.sudo.ws/dist/sudo-1.9.17p2.tar.gz dcbf46f739ae06b076e1a11cbb271a10
+https://ftpmirror.gnu.org/libtasn1/libtasn1-4.21.0.tar.gz 2ee1d9f3aa66f1e308c46a283aa9a8c2
+https://github.com/p11-glue/p11-kit/releases/download/0.26.5/p11-kit-0.26.5.tar.xz 308306e889850bff08fae74ae7897a21
+https://github.com/lfs-book/make-ca/archive/v1.16.1/make-ca-1.16.1.tar.gz bf9cea2d24fc5344d4951b49f275c595
+https://ftpmirror.gnu.org/libunistring/libunistring-1.4.2.tar.xz e033195d90d0803063f3fecc77148124
+https://ftpmirror.gnu.org/libidn/libidn2-2.3.8.tar.gz a8e113e040d57a523684e141970eea7a
+https://github.com/rockdaboot/libpsl/releases/download/0.23.3/libpsl-0.23.3.tar.gz 596df43f3c2a8f1d4a677b032ccbc820
+https://ftpmirror.gnu.org/wget/wget-1.25.0.tar.gz c70ba58b36f944e8ba1d655ace552881

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Install Claude Code
+Name[ja]=Claude Code を入れる
+Comment=Run Anthropic's official installer for Claude Code in your home folder
+Comment[ja]=Anthropic の公式のインストーラーで、Claude Code をホームに入れます
+Exec=sashimono-install-claude-code --pause
+Icon=utilities-terminal
+Terminal=true
+Categories=Development;

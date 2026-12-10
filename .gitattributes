@@ -1,0 +1,2 @@
+# Linux で実行するため、改行コードは常に LF にする
+* text=auto eol=lf

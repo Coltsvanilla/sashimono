@@ -1,0 +1,261 @@
+#!/bin/bash
+# sashimono-install: ライブ環境から、このシステムをディスクにインストールする(root で実行する)。
+#
+#   sudo sashimono-install                         対話で、ディスクなどを聞く
+#   sudo sashimono-install --disk /dev/sda --yes   聞かずに進める(ディスクの中身は消える)
+#
+# 選んだディスクの中身を全部消して、次のように区画を切る(BIOS でも UEFI でも起動できる)。
+#   1  1MiB    BIOS 起動用(bios_grub)
+#   2  512MiB  EFI システム区画(FAT32)
+#   3  swap
+#   4  残り    / (ext4)
+# 中身は、ライブの土台(/run/live/squash、読み取り専用)から rsync で写す。
+# GRUB は、BIOS 用と UEFI 用の両方を入れる(ディスクを別の機器に移しても起動できる)。
+#
+# オプション
+#   --disk DEV        インストール先のディスク(例 /dev/sda、/dev/nvme0n1)
+#   --hostname NAME   ホスト名(既定: sashimono)
+#   --user NAME       一般ユーザーの名前(既定: 今の名前のまま)
+#   --yes             確認を省く
+#   --skip-passwords  パスワードを聞かない(動作確認用。ログインできないので、あとで設定が要る)
+#
+# パスワードは、passwd が端末で直接聞く。スクリプトにも、どこにも保存しない。
+set -euo pipefail
+
+if [ "${TERM:-dumb}" != linux ] && [[ "${LANG:-}" == ja* ]]; then JA=1; else JA=0; fi
+# m 日本語 English: 端末が日本語を出せるときだけ日本語にする
+m() { if [ $JA = 1 ]; then printf '%s\n' "$1"; else printf '%s\n' "$2"; fi; }
+die() { echo; m "エラー: $1" "Error: $2" >&2; exit 1; }
+
+DISK= NEWHOST= NEWUSER= YES=0 SKIPPW=0
+while [ $# -gt 0 ]; do
+  case $1 in
+    --disk)           DISK=$2; shift 2 ;;
+    --hostname)       NEWHOST=$2; shift 2 ;;
+    --user)           NEWUSER=$2; shift 2 ;;
+    --yes)            YES=1; shift ;;
+    --skip-passwords) SKIPPW=1; shift ;;
+    -h|--help)        sed -n '2,27p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *)                die "知らないオプション: $1" "unknown option: $1" ;;
+  esac
+done
+
+[ "$(id -u)" = 0 ] || die "root で実行してください(sudo sashimono-install)" "run as root (sudo sashimono-install)"
+SRC=/run/live/squash
+[ -d $SRC/usr ] || die "ライブ環境の中で実行してください($SRC がありません)" "run this in the live environment ($SRC is missing)"
+for c in lsblk sfdisk wipefs blkid mkfs.vfat mkfs.ext4 mkswap rsync grub-install chroot udevadm; do
+  command -v $c > /dev/null || die "$c が見つかりません" "$c is missing"
+done
+
+if [ -d /sys/firmware/efi ]; then FW=UEFI; else FW=BIOS; fi
+
+# --- ディスクを選ぶ -------------------------------------------------------
+# ライブの媒体(ISO を入れた USB メモリなど)のディスクは、選べないようにする
+LIVEDEV=$(findmnt -no SOURCE /run/live/iso 2>/dev/null || true)
+LIVEDISK=
+if [ -n "$LIVEDEV" ]; then
+  LIVEDISK=$(lsblk -no PKNAME "$LIVEDEV" 2>/dev/null | head -n 1 || true)
+  [ -n "$LIVEDISK" ] && LIVEDISK=/dev/$LIVEDISK || LIVEDISK=$LIVEDEV
+fi
+
+list_disks() {
+  lsblk -dpno NAME,SIZE,MODEL,TRAN -e 1,2,7,11 | while read -r line; do
+    name=${line%% *}
+    [ "$name" = "$LIVEDISK" ] && continue
+    echo "  $line"
+  done
+}
+
+echo
+m "=== Sashimono をインストールします(起動方式: $FW) ===" "=== Installing Sashimono (firmware: $FW) ==="
+if [ -z "$DISK" ]; then
+  echo
+  m "インストールできるディスク:" "Disks available:"
+  list_disks
+  echo
+  m "インストール先のディスク(例 /dev/sda): " "Target disk (e.g. /dev/sda): "
+  read -r DISK
+fi
+[ -b "$DISK" ] || die "$DISK というディスクがありません" "no such disk: $DISK"
+[ "$(lsblk -dno TYPE "$DISK")" = disk ] || die "$DISK はディスク全体ではありません" "$DISK is not a whole disk"
+[ "$DISK" != "$LIVEDISK" ] || die "$DISK は、ライブの媒体です" "$DISK is the live medium"
+SIZE_MB=$(( $(lsblk -dbno SIZE "$DISK") / 1048576 ))
+[ "$SIZE_MB" -ge 16384 ] || die "ディスクが小さすぎます(16GB 以上が必要)" "disk too small (16 GB or more needed)"
+
+if [ -z "$NEWHOST" ]; then
+  m "ホスト名 [sashimono]: " "Host name [sashimono]: "
+  read -r NEWHOST
+  NEWHOST=${NEWHOST:-sashimono}
+fi
+[[ "$NEWHOST" =~ ^[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?$ ]] || die "ホスト名に使えない文字があります" "invalid host name"
+
+OLDUSER=$(awk -F: '$3>=1000 && $3<65534 {print $1; exit}' $SRC/etc/passwd)
+[ -n "$OLDUSER" ] || die "一般ユーザーが見つかりません" "no regular user found"
+if [ -z "$NEWUSER" ]; then
+  m "ユーザー名 [$OLDUSER]: " "User name [$OLDUSER]: "
+  read -r NEWUSER
+  NEWUSER=${NEWUSER:-$OLDUSER}
+fi
+[[ "$NEWUSER" =~ ^[a-z_][a-z0-9_-]{0,30}$ ]] || die "ユーザー名は、小文字の英数字、_、- だけです" "invalid user name"
+
+echo
+m "次の内容でインストールします。" "About to install with these settings."
+echo "  disk      : $DISK ($SIZE_MB MiB)"
+echo "  host name : $NEWHOST"
+echo "  user      : $NEWUSER"
+echo
+m "!!! $DISK の中身は、すべて消えます。" "!!! EVERYTHING on $DISK will be erased."
+if [ $YES != 1 ]; then
+  m "実行するなら yes と入力: " "Type yes to continue: "
+  read -r ans
+  [ "$ans" = yes ] || die "中止しました" "cancelled"
+fi
+
+# --- 区画を切る -----------------------------------------------------------
+part() { case $DISK in *[0-9]) echo "${DISK}p$1" ;; *) echo "${DISK}$1" ;; esac; }
+RAM_MB=$(awk '/MemTotal/ {print int($2/1024)}' /proc/meminfo)
+SWAP_MB=$RAM_MB
+[ "$SWAP_MB" -lt 1024 ] && SWAP_MB=1024
+[ "$SWAP_MB" -gt 4096 ] && SWAP_MB=4096
+
+T=/mnt/sashimono-target
+cleanup() {
+  set +e
+  for d in sys/firmware/efi/efivars run sys proc dev/pts dev; do mountpoint -q $T/$d && umount $T/$d; done
+  mountpoint -q $T/boot/efi && umount $T/boot/efi
+  mountpoint -q $T && umount $T
+}
+trap cleanup EXIT
+
+echo; m ">>> 区画を切る" ">>> partitioning"
+for p in $(lsblk -lnpo NAME "$DISK" | tail -n +2); do umount "$p" 2>/dev/null || true; done
+swapoff -a 2>/dev/null || true
+wipefs -a -f "$DISK" > /dev/null
+sfdisk -q "$DISK" << EOF
+label: gpt
+size=1MiB, type=21686148-6449-6E6F-744E-656564454649, name="bios_grub"
+size=512MiB, type=U, name="EFI System"
+size=${SWAP_MB}MiB, type=S, name="swap"
+type=L, name="root"
+EOF
+udevadm settle
+sleep 1
+for i in 1 2 3 4; do [ -b "$(part $i)" ] || die "区画 $(part $i) が現れません" "partition $(part $i) did not appear"; done
+
+echo; m ">>> ファイルシステムを作る" ">>> creating file systems"
+mkfs.vfat -F32 -n SASHIMONO "$(part 2)" > /dev/null
+mkswap -q -L sashimono-swap "$(part 3)"
+mkfs.ext4 -q -L sashimono-root "$(part 4)"
+udevadm settle
+
+ROOT_UUID=$(blkid -s UUID -o value "$(part 4)")
+ESP_UUID=$(blkid -s UUID -o value "$(part 2)")
+SWAP_UUID=$(blkid -s UUID -o value "$(part 3)")
+ROOT_PARTUUID=$(blkid -s PARTUUID -o value "$(part 4)")
+[ -n "$ROOT_UUID" ] && [ -n "$ESP_UUID" ] && [ -n "$SWAP_UUID" ] && [ -n "$ROOT_PARTUUID" ] \
+  || die "UUID を読めませんでした" "could not read the UUIDs"
+
+# --- ファイルを写す -------------------------------------------------------
+echo; m ">>> ファイルを写す(数分かかります)" ">>> copying files (takes a few minutes)"
+mkdir -p $T
+mount "$(part 4)" $T
+rsync -aHAXx --numeric-ids --info=progress2 --no-inc-recursive $SRC/ $T/
+mkdir -p $T/{dev,proc,sys,run,tmp,boot/efi}
+chmod 1777 $T/tmp
+mount "$(part 2)" $T/boot/efi
+
+# --- 設定 -----------------------------------------------------------------
+echo; m ">>> 設定する" ">>> configuring"
+cat > $T/etc/fstab << EOF
+# Begin /etc/fstab
+
+# file system  mount-point  type     options             dump  fsck
+#                                                              order
+
+UUID=$ROOT_UUID  /          ext4  defaults     1  1
+UUID=$ESP_UUID   /boot/efi  vfat  umask=0077   0  2
+UUID=$SWAP_UUID  swap       swap  pri=1        0  0
+
+# End /etc/fstab
+EOF
+echo "$NEWHOST" > $T/etc/hostname
+: > $T/etc/machine-id    # 起動のとき、この機器だけの ID が作られる
+
+mount --bind /dev $T/dev
+mount -t devpts devpts -o gid=5,mode=0620 $T/dev/pts
+mount -t proc proc $T/proc
+mount -t sysfs sysfs $T/sys
+mount -t tmpfs tmpfs $T/run
+CH="chroot $T /usr/bin/env -i HOME=/root TERM=${TERM:-dumb} PATH=/usr/bin:/usr/sbin"
+
+if [ "$NEWUSER" != "$OLDUSER" ]; then
+  $CH usermod -l "$NEWUSER" -d "/home/$NEWUSER" -m "$OLDUSER"
+  $CH groupmod -n "$NEWUSER" "$OLDUSER"
+fi
+
+# --- 起動の設定(GRUB) ----------------------------------------------------
+echo; m ">>> ブートローダー(GRUB)を入れる" ">>> installing the boot loader (GRUB)"
+KERNEL=$(cd $T/boot && ls vmlinuz-* | sort -V | tail -n 1)
+INITRD=$(cd $T/boot && ls initrd.img-* 2>/dev/null | sort -V | tail -n 1 || true)
+[ -n "$KERNEL" ] || die "カーネルが見つかりません" "no kernel found in /boot"
+NAME=$(. $T/etc/os-release; echo "${NAME:-Sashimono}")
+
+# BIOS 用(GPT の bios_grub 区画に入る)
+$CH grub-install --target=i386-pc --recheck "$DISK"
+# UEFI 用。UEFI で起動しているときは、起動項目も作る
+if [ $FW = UEFI ]; then
+  mount -t efivarfs efivarfs $T/sys/firmware/efi/efivars 2>/dev/null || true
+  $CH grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id="$NAME" --recheck \
+    || m "(起動項目の登録に失敗しました。次の、標準の場所への登録で起動できます)" "(could not add a firmware boot entry; the fallback copy below still boots)"
+fi
+# 標準の場所(EFI/BOOT/BOOTX64.EFI)。起動項目が消えても、これで起動できる
+$CH grub-install --target=x86_64-efi --efi-directory=/boot/efi --removable --recheck
+
+# カーネルは、決まった名前のリンク(/boot/vmlinuz と /boot/initrd.img)で指す。
+# sashimono-update でカーネルが新しくなったとき、リンクだけが付け替わり、grub.cfg はそのまま使える。
+# 前のカーネルは .old のリンクに残る(あるときだけ、GRUB の項目に出る)
+ln -sfn "$KERNEL" $T/boot/vmlinuz
+[ -n "$INITRD" ] && ln -sfn "$INITRD" $T/boot/initrd.img
+cat > $T/boot/grub/grub.cfg << EOF
+# Begin /boot/grub/grub.cfg
+set default=0
+set timeout=5
+
+insmod part_gpt
+insmod ext2
+
+search --set=root --fs-uuid $ROOT_UUID
+if [ "\$grub_platform" = efi ]; then
+  set gfxpayload=keep
+else
+  set gfxpayload=1024x768x32
+fi
+
+menuentry "$NAME" {
+        linux   /boot/vmlinuz root=PARTUUID=$ROOT_PARTUUID ro
+$( [ -n "$INITRD" ] && echo "        initrd  /boot/initrd.img" )
+}
+if [ -e /boot/vmlinuz.old ]; then
+  menuentry "$NAME (previous kernel)" {
+        linux   /boot/vmlinuz.old root=PARTUUID=$ROOT_PARTUUID ro
+        if [ -e /boot/initrd.img.old ]; then initrd /boot/initrd.img.old; fi
+  }
+fi
+# End /boot/grub/grub.cfg
+EOF
+
+# --- パスワード -----------------------------------------------------------
+if [ $SKIPPW = 1 ]; then
+  echo
+  m "(--skip-passwords: パスワードは設定していません。ログインできません)" "(--skip-passwords: no passwords set; you cannot log in until you set them)"
+else
+  for who in root "$NEWUSER"; do
+    echo
+    m ">>> $who のパスワード(ここで入力します。どこにも保存しません)" ">>> password for $who (typed here, saved nowhere)"
+    until $CH passwd "$who"; do m "もう一度" "Try again"; done
+  done
+fi
+
+sync
+echo
+m "=== インストールが終わりました。インストールの媒体を外して、再起動してください。===" "=== Installation finished. Remove the install medium and reboot. ==="

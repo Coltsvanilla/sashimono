@@ -1,0 +1,10 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Path
+Target = boot/vmlinuz-*
+
+[Action]
+Description = Sashimono: initramfs を作り、/boot のカーネルの向きを更新する
+When = PostTransaction
+Exec = /usr/lib/sashimono/boot-hook post

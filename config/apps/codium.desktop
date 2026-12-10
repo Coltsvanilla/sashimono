@@ -1,0 +1,21 @@
+[Desktop Entry]
+Type=Application
+Name=VSCodium
+Comment=Code editor (a freely licensed build of VS Code)
+Comment[ja]=コードエディター(VS Code を自由なライセンスでビルドしたもの)
+GenericName=Text Editor
+GenericName[ja]=テキストエディター
+Exec=/usr/bin/codium %F
+Icon=vscodium
+StartupNotify=true
+StartupWMClass=VSCodium
+Categories=TextEditor;Development;IDE;
+MimeType=text/plain;inode/directory;
+Keywords=vscode;code;editor;
+Actions=new-empty-window;
+
+[Desktop Action new-empty-window]
+Name=New Empty Window
+Name[ja]=新しい空のウィンドウ
+Exec=/usr/bin/codium --new-window %F
+Icon=vscodium

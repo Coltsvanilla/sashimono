@@ -1,0 +1,20 @@
+# ソースとビルド生成物
+/sources/
+/build/
+*.tar
+*.tar.*
+*.tgz
+*.log
+
+# ディスクイメージ・仮想マシン
+*.iso
+*.img
+*.vdi
+*.vmdk
+*.qcow2
+
+# エディタ・OS
+*.swp
+.vscode/
+Thumbs.db
+desktop.ini

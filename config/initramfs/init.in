@@ -1,0 +1,176 @@
+#!/bin/sh
+# initramfs の最初のプログラム。ルートのファイルシステムを見つけてつなぎ、本物の init に引き継ぐ。
+# BLFS 13.1-systemd の「About initramfs」(postlfs/initramfs.html)の init.in を元に、
+# ルートのデバイスが現れるまで最大 30 秒待つようにした(USB や NVMe は、現れるのが遅いことがある)。
+PATH=/usr/bin:/usr/sbin
+export PATH
+
+problem()
+{
+   printf "Encountered a problem!\n\nDropping you to a shell.\n\n"
+   sh
+}
+
+no_device()
+{
+   printf "The device %s, which is supposed to contain the\n" $1
+   printf "root file system, does not exist.\n"
+   printf "Please fix this problem and exit this shell.\n\n"
+}
+
+no_mount()
+{
+   printf "Could not mount device %s\n" $1
+   printf "Sleeping forever. Please reboot and fix the kernel command line.\n\n"
+   printf "Maybe the device is formatted with an unsupported file system?\n\n"
+   printf "Or maybe filesystem type autodetection went wrong, in which case\n"
+   printf "you should add the rootfstype=... parameter to the kernel command line.\n\n"
+   printf "Available partitions:\n"
+}
+
+do_mount_root()
+{
+   mkdir /.root
+   [ -n "$rootflags" ] && rootflags="$rootflags,"
+   rootflags="$rootflags$ro"
+
+   case "$root" in
+      /dev/*    ) device=$root ;;
+      UUID=*    ) eval $root; device="/dev/disk/by-uuid/$UUID" ;;
+      PARTUUID=*) eval $root; device="/dev/disk/by-partuuid/$PARTUUID" ;;
+      LABEL=*   ) eval $root; device="/dev/disk/by-label/$LABEL" ;;
+      ""        ) echo "No root device specified." ; problem ;;
+   esac
+
+   # デバイスが現れるまで、最大 30 秒待つ
+   n=0
+   while [ ! -b "$device" ] && [ $n -lt 30 ] ; do
+       sleep 1
+       n=$((n + 1))
+   done
+
+   while [ ! -b "$device" ] ; do
+       no_device $device
+       problem
+   done
+
+   if ! mount -n -t "$rootfstype" -o "$rootflags" "$device" /.root ; then
+       no_mount $device
+       cat /proc/partitions
+       while true ; do sleep 10000 ; done
+   else
+       echo "Successfully mounted device $root"
+   fi
+}
+
+# ライブ起動(live=1)。ISO(ラベルが $isolabel)の中の squashfs を、読み取り専用のまま重ねて、ルートにする。
+#   LiveOS/rootfs.squashfs      インストールされるシステムそのもの(土台)
+#   LiveOS/live-layer.squashfs  ライブのときだけ必要な設定(自動ログインなど。あれば重ねる)
+#   書き込みは、メモリ上の tmpfs に入る(電源を切ると消える)
+# 重ねる前の土台は、起動後も /run/live/squash に残る(インストーラーが、ここから写す)。
+do_mount_live()
+{
+   mkdir -p /run/live/iso /run/live/squash /run/live/layer /run/live/ram /.root
+   device=/dev/disk/by-label/$isolabel
+
+   # USB メモリや光学ドライブは、現れるのが遅いので、最大 60 秒待つ
+   n=0
+   while [ ! -b "$device" ] && [ $n -lt 60 ] ; do
+       sleep 1
+       n=$((n + 1))
+   done
+   while [ ! -b "$device" ] ; do
+       printf "The live medium (label %s) was not found.\n" "$isolabel"
+       printf "Please fix this problem and exit this shell.\n\n"
+       problem
+   done
+
+   mount -n -t iso9660 -o ro "$device" /run/live/iso || { echo "Could not mount $device"; problem; }
+   mount -n -t squashfs -o ro /run/live/iso/LiveOS/rootfs.squashfs /run/live/squash || { echo "Could not mount rootfs.squashfs"; problem; }
+   lower=/run/live/squash
+   if [ -f /run/live/iso/LiveOS/live-layer.squashfs ]; then
+       mount -n -t squashfs -o ro /run/live/iso/LiveOS/live-layer.squashfs /run/live/layer || { echo "Could not mount live-layer.squashfs"; problem; }
+       lower=/run/live/layer:/run/live/squash
+   fi
+   mount -n -t tmpfs tmpfs /run/live/ram
+   mkdir /run/live/ram/up /run/live/ram/work
+   if mount -n -t overlay overlay -o lowerdir=$lower,upperdir=/run/live/ram/up,workdir=/run/live/ram/work /.root ; then
+       echo "Live system ready (from $device)"
+   else
+       echo "Could not set up the overlay"
+       while true ; do sleep 10000 ; done
+   fi
+}
+
+do_try_resume()
+{
+   case "$resume" in
+      UUID=* ) eval $resume; resume="/dev/disk/by-uuid/$UUID"  ;;
+      LABEL=*) eval $resume; resume="/dev/disk/by-label/$LABEL" ;;
+   esac
+
+   if $noresume || ! [ -b "$resume" ]; then return; fi
+
+   ls -lH "$resume" | ( read x x x x maj min x
+       echo -n ${maj%,}:$min > /sys/power/resume )
+}
+
+init=/sbin/init
+root=
+rootdelay=
+rootfstype=auto
+ro="ro"
+rootflags=
+device=
+resume=
+noresume=false
+live=
+isolabel=SASHIMONO_LIVE
+
+mount -n -t devtmpfs devtmpfs /dev
+mount -n -t proc     proc     /proc
+mount -n -t sysfs    sysfs    /sys
+mount -n -t tmpfs    tmpfs    /run
+
+read -r cmdline < /proc/cmdline
+
+for param in $cmdline ; do
+  case $param in
+    init=*      ) init=${param#init=}             ;;
+    root=*      ) root=${param#root=}             ;;
+    rootdelay=* ) rootdelay=${param#rootdelay=}   ;;
+    rootfstype=*) rootfstype=${param#rootfstype=} ;;
+    rootflags=* ) rootflags=${param#rootflags=}   ;;
+    resume=*    ) resume=${param#resume=}         ;;
+    noresume    ) noresume=true                   ;;
+    live        ) live=1                          ;;
+    live=*      ) live=${param#live=}             ;;
+    isolabel=*  ) isolabel=${param#isolabel=}     ;;
+    ro          ) ro="ro"                         ;;
+    rw          ) ro="rw"                         ;;
+  esac
+done
+
+UDEVD=/lib/systemd/systemd-udevd
+[ -x $UDEVD ] || { echo "Cannot find systemd-udevd"; problem; }
+
+${UDEVD} --daemon --resolve-names=never
+# 機器を調べ直して、module を読み込ませる。BLFS の init.in は `udevadm trigger` だけだが、
+# 今の systemd の udevadm は、既定の動作が change で、80-drivers.rules は add の
+# ときだけ module を読み込むので、動作を add にする。
+udevadm trigger --type=subsystems --action=add
+udevadm trigger --type=devices --action=add
+udevadm settle
+
+if [ -n "$rootdelay"    ] ; then sleep "$rootdelay"              ; fi
+
+if [ -n "$live" ] && [ "$live" != 0 ] ; then
+  do_mount_live
+else
+  do_try_resume # 休止状態からの復帰のとき、この関数は戻らない
+  do_mount_root
+fi
+
+killall -w ${UDEVD##*/}
+
+exec switch_root /.root "$init" "$@"

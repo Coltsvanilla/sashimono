@@ -1,0 +1,58 @@
+# Sashimono 0.1 "first-light" リリースノート
+
+Sashimono(指物)の最初の公開版です。LFS 13.1-systemd と BLFS の本をもとに、一から組み立てた日本語のデスクトップ Linux です。
+
+> **試験版です。保証はありません。** インストールすると、選んだディスクの中身は全部消えます。
+
+## ダウンロード
+
+| ファイル | 内容 |
+|---|---|
+| `sashimono-0.1-x86_64.iso` | ライブ起動とインストールができる ISO(USB メモリや DVD に書いて使う) |
+| `SHA256SUMS` | ISO と公開鍵のチェックサム |
+| `SHA256SUMS.sig` | `SHA256SUMS` の署名 |
+| `sashimono-signing-key.asc` | 署名の公開鍵(指紋 `0293 D61D 0852 7E48 DB7E  36F5 2341 0C61 9AF3 B13F`) |
+| `sashimono-0.1-sources-lfs.tar` | 対応するソース(LFS の分)と、ビルドのスクリプト、ソースのチェックサム(`SHA256SUMS`) |
+| `sashimono-0.1-sources-blfs.tar` | 対応するソース(BLFS の分。デスクトップなど) |
+| `sashimono-0.1-sources.sha256` | 上の 2 つの tar のチェックサム |
+
+確かめ方、USB メモリへの書き方、インストールのしかたは、README を見てください。
+
+## 主な内容
+
+- デスクトップ: Xfce 4.20、LightDM、日本語の表示、Noto CJK フォント
+- 日本語入力: Mozc 3.35(ibus 1.5。「半角/全角」キーで、ひらがなと英数を切り替え)
+- キーボード: 日本語配列(JIS)が標準
+- ブラウザー: Firefox 153.9.0esr(Mozilla の公式のバイナリを、改変せずに)
+- 開発: VSCodium 1.143(日本語の言語パック入り)、Git 2.56、Python 3.14、GCC 16.2、Goose 2026.6、Claude Code を入れる道具
+- ネットワーク: NetworkManager 1.58、Wi-Fi(wpa_supplicant 2.12.2。Intel、Atheros、Realtek、MediaTek、Broadcom の機器のファームウェア入り)
+- 音: PipeWire 1.6(PulseAudio 向けのアプリも、そのまま鳴る)
+- ノートパソコン: 電池の表示、画面の明るさ、スリープ(UPower、xfce4-power-manager)
+- 土台: Linux 7.3.8、glibc 2.44、systemd 261.2、Mesa 26.1、X.Org Server 21.1.26
+- パッケージ管理: pacman 7.1(署名を確かめる)。更新は `sudo sashimono-update apply`
+- インストーラー: `sudo sashimono-install`(UEFI と BIOS の両方で起動できるように入れる)
+
+公開の前に、LFS と BLFS のセキュリティの助言が出ていたパッケージを、全部新しくしました(34 件。カーネルは 7.3 系へ)。
+
+## 動かせる機械
+
+- 64 ビットの PC(x86_64)、UEFI または BIOS
+- **Secure Boot はオフ**にしてください
+- メモリ 4GB 以上をおすすめします。インストール先のディスクは 16GB 以上
+
+## 分かっている制限
+
+- インストーラーは、ディスク全体を使う形だけです(ほかの OS と並べて入れられません)
+- 実機で確かめた機種は、まだ少ないです
+- Secure Boot には対応していません
+- 印刷はできません(cups のライブラリだけが入っています)
+- 英語配列のキーボードは、Xfce の設定で変えてください
+
+## ライセンスとソース
+
+同梱しているソフトのライセンスの一覧は、システムの中の `/usr/share/doc/sashimono/licenses.md` にあり、各ソフトの文面は `/usr/share/licenses/` にあります。
+GPL などのソフトの、対応するソースと、ビルドのスクリプトは、このリリースに一緒に置いています。
+
+## 謝辞
+
+[Linux From Scratch](https://www.linuxfromscratch.org/) と BLFS の本、その日本語訳、そして同梱している各ソフトウェアの作者のみなさんに感謝します。

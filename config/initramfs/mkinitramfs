@@ -1,0 +1,179 @@
+#!/bin/bash
+# initramfs を作る。使い方: mkinitramfs カーネルのバージョン [出力先(既定: /boot/initrd.img-バージョン)]
+#
+# BLFS 13.1-systemd の「About initramfs」(postlfs/initramfs.html)の mkinitramfs を元に、次を変えてある。
+#   - 出力先を /boot にした
+#   - 実機用のドライバ(NVMe、SD/eMMC、Intel VMD)を入れるため、drivers/mmc と drivers/pci/controller も入れる
+#   - /usr/lib/systemd 全部ではなく、systemd-udevd と libsystemd-shared だけ入れる(小さくする)
+#   - cpio が無いときは、最初に止まる
+#   - ファームウェアは全部ではなく、initramfs に入れたモジュールが求めるものだけ入れる
+#   - /etc/passwd、/etc/group、nsswitch.conf を入れる(udev の規則が、グループを引くため)
+#   - libkmod を入れる(systemd-udevd が dlopen するので、ldd では見つからない。BLFS のままだと
+#     udev が module を読み込めず、NVMe などのディスクが現れなくて、起動できない)
+# init.in の方では、`udevadm trigger` を `--action=add` にしてある(理由は init.in の中)。
+# もとは、LFS LiveCD の mkinitramfs(Alexander E. Patrakov、Jeremy Huntwork)。
+copy()
+{
+  local file
+  if [ "$2" = "lib" ]; then
+    file=$(PATH=/usr/lib type -p $1)
+  else
+    file=$(type -p $1)
+  fi
+  if [ -n "$file" ] ; then
+    cp $file $WDIR/usr/$2
+  else
+    echo "Missing required file: $1 for directory $2"
+    rm -rf $WDIR
+    exit 1
+  fi
+}
+
+KERNEL_VERSION=$1
+if [ -z "$KERNEL_VERSION" ] ; then
+  echo "usage: mkinitramfs KERNEL_VERSION [OUTPUT_FILE]"
+  exit 1
+fi
+if [ ! -d "/usr/lib/modules/$KERNEL_VERSION" ] ; then
+  echo "No modules directory named $KERNEL_VERSION"
+  exit 1
+fi
+INITRAMFS_FILE=${2:-/boot/initrd.img-$KERNEL_VERSION}
+command -v cpio > /dev/null || { echo "cpio is required (BLFS cpio)"; exit 1; }
+
+printf "Creating $INITRAMFS_FILE... "
+
+binfiles="sh cat cp dd killall ls mkdir mknod mount "
+binfiles="$binfiles umount sed sleep ln rm uname"
+binfiles="$binfiles readlink basename udevadm kmod"
+sbinfiles="modprobe blkid switch_root"
+
+unsorted=$(mktemp /tmp/unsorted.XXXXXXXXXX)
+DATADIR=/usr/share/mkinitramfs
+INITIN=init.in
+
+# 作業用のディレクトリ
+WDIR=$(mktemp -d /tmp/initrd-work.XXXXXXXXXX)
+
+mkdir -p $WDIR/{dev,run,sys,proc,usr/{bin,lib/{firmware,modules},sbin}}
+mkdir -p $WDIR/etc/{modprobe.d,udev/rules.d}
+touch $WDIR/etc/modprobe.d/modprobe.conf
+ln -s usr/bin  $WDIR/bin
+ln -s usr/lib  $WDIR/lib
+ln -s usr/sbin $WDIR/sbin
+ln -s lib      $WDIR/lib64
+
+mknod -m 640 $WDIR/dev/console c 5 1
+mknod -m 664 $WDIR/dev/null    c 1 3
+
+# udev の設定
+if [ -f /etc/udev/udev.conf ]; then
+  cp /etc/udev/udev.conf $WDIR/etc/udev/udev.conf
+fi
+for file in $(find /etc/udev/rules.d/ -type f) ; do
+  cp $file $WDIR/etc/udev/rules.d
+done
+
+# ユーザーとグループの名前(udev の規則が、disk や kvm のグループを引く)。
+# nsswitch.conf が無いと、systemd 用の NSS を探して、そのたびに失敗して遅くなる。
+cp /etc/passwd /etc/group $WDIR/etc/
+printf 'passwd: files\ngroup: files\nshadow: files\n' > $WDIR/etc/nsswitch.conf
+
+install -m0755 $DATADIR/$INITIN $WDIR/init
+
+# 基本のコマンドと、それが使うライブラリ
+for f in $binfiles ; do
+  ldd /usr/bin/$f | sed "s/\t//" | cut -d " " -f1 >> $unsorted
+  copy /usr/bin/$f bin
+done
+for f in $sbinfiles ; do
+  ldd /usr/sbin/$f | sed "s/\t//" | cut -d " " -f1 >> $unsorted
+  copy $f sbin
+done
+ln -s kmod $WDIR/usr/bin/lsmod
+ln -s kmod $WDIR/usr/bin/insmod
+
+# systemd-udevd と、そのライブラリ
+UDEVD=/usr/lib/systemd/systemd-udevd
+[ -x $UDEVD ] || { echo "Cannot find $UDEVD"; rm -rf $WDIR $unsorted; exit 1; }
+ldd $UDEVD | sed "s/\t//" | cut -d " " -f1 >> $unsorted
+# systemd-udevd は libkmod を、実行時に dlopen で読む。ldd には出てこないので、ここで足す。
+# (無いと、udev が module を読み込めず、NVMe や USB のディスクが現れない)
+ldd /usr/lib/libkmod.so.2 | sed "s/\t//" | cut -d " " -f1 >> $unsorted
+echo libkmod.so.2 >> $unsorted
+mkdir -p $WDIR/usr/lib/systemd
+cp $UDEVD $WDIR/usr/lib/systemd/
+cp /usr/lib/systemd/libsystemd-shared-*.so $WDIR/usr/lib/systemd/
+
+# ライブラリ
+sort $unsorted | uniq | while read library ; do
+  # linux-vdso と linux-gate は仮想のライブラリ(ファイルが無い)。
+  # libsystemd-shared は上で入れてある。
+  if [[ "$library" == linux-vdso.so.1 ]] ||
+     [[ "$library" == linux-gate.so.1 ]] ||
+     [[ "$library" == libsystemd-shared* ]]; then
+    continue
+  fi
+  copy $library lib
+done
+
+# udev の規則(by-uuid、by-partuuid などの名前をつけるもの)と補助プログラム
+if [ -d /usr/lib/udev ]; then
+  cp -a /usr/lib/udev $WDIR/usr/lib
+fi
+
+# カーネルモジュール(ディスク、ファイルシステム、USB、SD/eMMC など)
+M=/usr/lib/modules/$KERNEL_VERSION/kernel
+find \
+   $M/{crypto,fs,lib}                                    \
+   $M/drivers/{block,ata,nvme,md,firewire,mmc}           \
+   $M/drivers/{scsi,message,pcmcia,virtio}               \
+   $M/drivers/pci/controller                             \
+   $M/drivers/usb/{host,storage}                         \
+   -type f 2> /dev/null | cpio --make-directories -p --quiet $WDIR
+cp /usr/lib/modules/$KERNEL_VERSION/modules.{builtin,order} \
+          $WDIR/usr/lib/modules/$KERNEL_VERSION
+if [ -f /usr/lib/modules/$KERNEL_VERSION/modules.builtin.modinfo ]; then
+  cp /usr/lib/modules/$KERNEL_VERSION/modules.builtin.modinfo \
+          $WDIR/usr/lib/modules/$KERNEL_VERSION
+fi
+depmod -b $WDIR $KERNEL_VERSION
+
+# ファームウェア: 上で入れたモジュールが求めるものだけ(modinfo の firmware)。
+# Wi-Fi などのドライバーは、ルートに切り替えたあとで読まれ、ファームウェアも本体のディスクから読む。
+# (BLFS のままの /usr/lib/firmware を全部写すやり方だと、Wi-Fi のファームウェアで initramfs が 267 MB になった)
+if [ -d /usr/lib/firmware ]; then
+  # 電波の規則のデータベース(数 KB)。カーネルに組み込みの cfg80211 が、起動のすぐあと(initramfs の中にいる間)に読む
+  for f in /usr/lib/firmware/regulatory.db /usr/lib/firmware/regulatory.db.p7s; do
+    [ -e "$f" ] && cp -L --parents "$f" $WDIR
+  done
+  find $WDIR/usr/lib/modules/$KERNEL_VERSION -name '*.ko*' -exec modinfo -F firmware {} + 2> /dev/null | sort -u |
+  while read -r fw; do
+    for f in /usr/lib/firmware/$fw /usr/lib/firmware/$fw.zst /usr/lib/firmware/$fw.xz; do
+      [ -e "$f" ] && cp -L --parents "$f" $WDIR
+    done
+  done
+fi
+
+( cd $WDIR ; find . | cpio -o -H newc --quiet | gzip -9 ) > $INITRAMFS_FILE
+
+# CPU のマイクロコードがあれば、先頭に付ける(早い時期に読み込まれる)
+if ls /usr/lib/firmware/intel-ucode/* >/dev/null 2>&1 ||
+   ls /usr/lib/firmware/amd-ucode/*   >/dev/null 2>&1; then
+  rm -r $WDIR/*
+  DSTDIR=$WDIR/kernel/x86/microcode
+  mkdir -p $DSTDIR
+  if [ -d /usr/lib/firmware/amd-ucode ]; then
+    cat /usr/lib/firmware/amd-ucode/microcode_amd*.bin > $DSTDIR/AuthenticAMD.bin
+  fi
+  if [ -d /usr/lib/firmware/intel-ucode ]; then
+    cat /usr/lib/firmware/intel-ucode/* > $DSTDIR/GenuineIntel.bin
+  fi
+  ( cd $WDIR; find . | cpio -o -H newc --quiet ) > $INITRAMFS_FILE.microcode
+  cat $INITRAMFS_FILE.microcode $INITRAMFS_FILE > $INITRAMFS_FILE.tmp
+  mv $INITRAMFS_FILE.tmp $INITRAMFS_FILE
+  rm $INITRAMFS_FILE.microcode
+fi
+
+rm -rf $WDIR $unsorted
+printf "done.\n"

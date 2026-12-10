@@ -1,0 +1,69 @@
+#!/bin/bash
+# sashimono-update: Sashimono の更新を受け取って、システムに当てる。中身は pacman(docs/stage4-updates.md、docs/stage4-pacman.md)。
+#
+#   sashimono-update check            入っているソフトと、リポジトリの最新を比べて、更新できるものを出す(root で実行。何も入れない)
+#   sashimono-update apply [-y]       全部を最新にする(pacman -Syu)。-y は確認なし(root で実行)
+#   sashimono-update status           入っている版(sashimono-base)と、手で直したために更新が置いていった *.pacnew の一覧
+#
+# 基本システムも、あとから足したソフトも、同じリポジトリ([sashimono]、/etc/pacman.conf)から、同じ仕組みで更新する。
+#   - パッケージもデータベースも、Sashimono の鍵の署名がないと使わない(SigLevel)
+#   - /etc の自分で直したファイルは、上書きせず、新しい版を *.pacnew として横に置く
+#   - カーネルの更新は、前のカーネルを /boot/vmlinuz.old に残し、/boot/vmlinuz などを付け替える(pacman のフック)
+#   - 当てている途中で止まったら、もう一度 apply すればよい
+set -u
+cmd=${1:-}; [ $# -gt 0 ] && shift
+yes=""
+for a in "$@"; do
+  case "$a" in
+    -y|--yes) yes="--noconfirm" ;;
+    *) echo "sashimono-update: 知らないオプション: $a" >&2; exit 2 ;;
+  esac
+done
+need_root() { [ "$(id -u)" -eq 0 ] || { echo "sashimono-update: root で実行してください(sudo sashimono-update $cmd)" >&2; exit 1; }; }
+
+version() { pacman -Q sashimono-base 2>/dev/null | cut -d' ' -f2 || echo "?"; }
+
+# リポジトリのデータベースを取る。失敗したら、1 回だけ、手元の写しを捨てて全部取り直す
+# (配る場所を変えた直後など、手元の写しより古い日付のデータベースは取り直されず、署名とだけ組が合わなくなることがある)
+sync_db() {
+  pacman -Sy --noconfirm > /dev/null 2>&1 && return 0
+  pacman -Syy --noconfirm > /dev/null && return 0
+  echo "sashimono-update: リポジトリを読めませんでした(ネットワークと、/etc/pacman.conf の [sashimono] を確かめてください)" >&2
+  exit 1
+}
+
+case "$cmd" in
+  check)
+    need_root
+    echo "入っている版: $(version)"
+    sync_db
+    list=$(pacman -Qu)
+    if [ -z "$list" ]; then echo "更新はありません。"; exit 0; fi
+    echo "更新できるもの($(echo "$list" | wc -l) 個):"
+    echo "$list" | sed 's/^/  /'
+    echo "当てるには: sudo sashimono-update apply"
+    ;;
+  apply)
+    need_root
+    echo "入っている版: $(version)"
+    before=$(pacman -Q linux 2>/dev/null)
+    sync_db
+    pacman -Su $yes || exit 1
+    echo
+    echo "=== 更新が終わりました: $(version) ==="
+    [ "$(pacman -Q linux 2>/dev/null)" != "$before" ] && echo "カーネルが新しくなりました。再起動すると使われます。起動できなければ、GRUB の「前のカーネル」で起動できます。"
+    "$0" status | sed -n '2,$p'
+    ;;
+  status)
+    echo "入っている版: $(version)"
+    new=$(find /etc -name '*.pacnew' 2>/dev/null | sort)
+    if [ -n "$new" ]; then
+      echo "更新が横に置いていった、新しい版の設定ファイル(自分の直したものと見比べて、取り込んでください):"
+      echo "$new" | sed 's/^/  /'
+    fi
+    ;;
+  *)
+    sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'
+    exit 2
+    ;;
+esac

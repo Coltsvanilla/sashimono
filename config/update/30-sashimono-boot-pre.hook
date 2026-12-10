@@ -1,0 +1,9 @@
+[Trigger]
+Operation = Upgrade
+Type = Package
+Target = linux
+
+[Action]
+Description = Sashimono: いまのカーネルを、前のカーネルとして残す
+When = PreTransaction
+Exec = /usr/lib/sashimono/boot-hook pre

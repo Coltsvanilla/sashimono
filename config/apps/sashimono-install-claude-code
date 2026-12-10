@@ -1,0 +1,107 @@
+#!/bin/bash
+# Claude Code(Anthropic の、端末で使う AI のコーディングの道具)を、使う人のホームに入れる。
+# Sashimono は Claude Code そのものは配らない。Anthropic の公式のインストーラー
+# (https://claude.ai/install.sh)を、使う人の PC で実行するだけ。
+# 入る場所は ~/.local/bin/claude。更新は Claude Code が自分で行う。
+#
+# 使い方: sashimono-install-claude-code [--yes] [--pause]
+#   --yes    確認しないで進める
+#   --pause  終わったら Enter を待つ(メニューから開いた端末が、すぐ閉じないように)
+set -o pipefail
+
+URL=https://claude.ai/install.sh
+YES=0 PAUSE=0
+for a in "$@"; do
+  case "$a" in
+    --yes) YES=1 ;;
+    --pause) PAUSE=1 ;;
+    -h|--help) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) echo "知らないオプションです: $a" >&2; exit 2 ;;
+  esac
+done
+
+finish() {
+  local code=$1
+  if [ "$PAUSE" = 1 ]; then
+    echo
+    read -r -p "Enter キーで閉じます。" _ || true
+  fi
+  exit "$code"
+}
+
+if [ "$(id -u)" -eq 0 ]; then
+  echo "root では実行できません。ふだん使うユーザーで、sudo を付けずに実行してください。" >&2
+  echo "(Claude Code は、使う人のホームに入ります)" >&2
+  finish 1
+fi
+
+BIN="$HOME/.local/bin"
+
+# ~/.local/bin を PATH に入れる(新しい端末から有効)。何度実行しても 1 回だけ書く
+add_path() {
+  local rc="$HOME/.bashrc" mark="# sashimono: ~/.local/bin を PATH に入れる"
+  if [ -f "$rc" ] && grep -qF "$mark" "$rc"; then
+    return 0
+  fi
+  {
+    echo
+    echo "$mark"
+    echo 'case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) PATH="$HOME/.local/bin:$PATH" ;; esac'
+  } >> "$rc"
+}
+
+if [ -x "$BIN/claude" ] || command -v claude > /dev/null 2>&1; then
+  echo "Claude Code は、もう入っています: $(command -v claude || echo "$BIN/claude")"
+  echo "更新は自動で行われます。手で更新するときは、端末で claude update と打ちます。"
+  add_path
+  finish 0
+fi
+
+cat << EOF
+Claude Code を入れます。
+
+- Anthropic の公式のインストーラー($URL)を、ダウンロードして実行します。
+- 入る場所は、あなたのホームの ~/.local/bin/claude です。root の権限は使いません。
+- Claude Code は Sashimono の一部ではなく、Anthropic のソフトです。使うには Anthropic の
+  アカウント(Claude の有料プランか、Claude Console)が要り、Anthropic の規約に従います。
+- 説明: https://code.claude.com/docs
+
+EOF
+
+if [ "$YES" != 1 ]; then
+  read -r -p "続けますか? [y/N] " ans || ans=
+  case "$ans" in
+    y|Y|yes|YES|はい) ;;
+    *) echo "やめました。"; finish 1 ;;
+  esac
+fi
+
+tmp=$(mktemp -d) || finish 1
+trap 'rm -rf "$tmp"' EXIT
+if ! curl -fsSL --proto '=https' --tlsv1.2 -o "$tmp/install.sh" "$URL"; then
+  echo "インストーラーをダウンロードできませんでした。インターネットにつながっているか確かめてください。" >&2
+  finish 1
+fi
+if ! head -n 1 "$tmp/install.sh" | grep -q '^#!/bin/bash'; then
+  echo "ダウンロードしたものが、インストーラーではありませんでした。時間をおいて試してください。" >&2
+  finish 1
+fi
+
+if ! bash "$tmp/install.sh"; then
+  echo "Claude Code を入れられませんでした(上のメッセージを見てください)。" >&2
+  finish 1
+fi
+
+add_path
+if [ ! -x "$BIN/claude" ]; then
+  echo "インストーラーは終わりましたが、$BIN/claude が見つかりません。" >&2
+  finish 1
+fi
+cat << EOF
+
+Claude Code を入れました: $("$BIN/claude" --version 2>/dev/null || echo "$BIN/claude")
+(上に「~/.local/bin が PATH にない」と出ていても、~/.bashrc に書いたので、新しい端末では使えます)
+新しい端末を開いて、作業するフォルダで claude と打つと始まります。
+初めて使うときは、Anthropic のアカウントでログインします。
+EOF
+finish 0

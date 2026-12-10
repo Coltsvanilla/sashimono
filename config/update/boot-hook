@@ -1,0 +1,51 @@
+#!/bin/bash
+# カーネルの更新のときの、/boot の後始末(pacman のフックから呼ばれる。config/update/*.hook)。
+#   pre   更新の前: いまのカーネルと initramfs を、/boot/vmlinuz.old と /boot/initrd.img.old に残す
+#         (pacman は、新しい版に入れ替えるとき、古い版のファイルを消すので、ハードリンクで残す。
+#          モジュールも、/var/lib/sashimono/prev-modules に取っておく)
+#   post  更新の後: 最新のカーネルの initramfs を作り、/boot/vmlinuz と /boot/initrd.img を最新に向ける。
+#         前のカーネルのモジュールを戻す(前のカーネルで起動できるように)
+# GRUB の項目(「前のカーネル」)は、/boot/vmlinuz.old があるときに出る(config/installer/sashimono-install)。
+set -u
+BOOT=${SASHIMONO_BOOT:-/boot}
+MODS=${SASHIMONO_MODULES:-/usr/lib/modules}
+PREV=${SASHIMONO_PREV:-/var/lib/sashimono/prev-modules}
+mode=${1:-}
+
+link_hard() {  # link_hard 元 先: 先を、元のハードリンクにする(元が消えても、中身が残る)
+  [ -e "$1" ] || return 0
+  rm -f "$2"; ln "$1" "$2" 2> /dev/null || cp -p "$1" "$2"
+}
+
+case "$mode" in
+  pre)
+    cur=$(readlink "$BOOT/vmlinuz" 2> /dev/null) || exit 0
+    ini=$(readlink "$BOOT/initrd.img" 2> /dev/null) || ini=""
+    [ -e "$BOOT/$cur" ] || exit 0
+    link_hard "$BOOT/$cur" "$BOOT/vmlinuz.old"
+    [ -n "$ini" ] && link_hard "$BOOT/$ini" "$BOOT/initrd.img.old"
+    # いまのカーネルのモジュール(名前は、vmlinuz-<版>-... の <版> に当たる)
+    rm -rf "$PREV"; mkdir -p "$PREV"
+    for d in "$MODS"/*/; do [ -d "$d" ] && cp -a "$d" "$PREV/"; done
+    ;;
+  post)
+    newest=$(ls "$BOOT" | grep '^vmlinuz-' | sort -V | tail -n 1)
+    [ -n "$newest" ] || exit 0
+    kver=$(ls "$MODS" | sort -V | tail -n 1)
+    if [ -n "$kver" ] && command -v mkinitramfs > /dev/null && [ -z "${SASHIMONO_NO_INITRAMFS:-}" ]; then
+      mkinitramfs "$kver" || echo "boot-hook: initramfs を作れませんでした($kver)" >&2
+    fi
+    for fam in vmlinuz initrd.img; do
+      if [ "$fam" = vmlinuz ]; then t=$newest; else t=$(ls "$BOOT" | grep '^initrd.img-' | sort -V | tail -n 1); fi
+      [ -n "$t" ] || continue
+      ln -sfn "$t" "$BOOT/$fam.sashimono-tmp" && mv -fT "$BOOT/$fam.sashimono-tmp" "$BOOT/$fam"
+    done
+    # 前のカーネルのモジュールを戻す(新しいカーネルの更新で消えたものだけ)
+    if [ -d "$PREV" ]; then
+      for d in "$PREV"/*/; do
+        n=$(basename "$d"); [ -e "$MODS/$n" ] || cp -a "$d" "$MODS/"
+      done
+    fi
+    ;;
+  *) echo "usage: boot-hook pre|post" >&2; exit 2 ;;
+esac

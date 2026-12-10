@@ -1,0 +1,14 @@
+# 最初の起動のときに 1 回だけ、この機械の pacman の鍵束を作って、Sashimono の公開鍵(/usr/share/pacman/keyrings/sashimono.gpg)を信用する。
+# 鍵束(/etc/pacman.d/gnupg)は、この機械の持ち物。ISO には入れない(全員が同じ秘密鍵を持つことになるため)。
+[Unit]
+Description=Initialize the pacman keyring (first boot)
+ConditionPathExists=!/etc/pacman.d/gnupg/trustdb.gpg
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/pacman-key --init
+ExecStart=/usr/bin/pacman-key --populate sashimono
+
+[Install]
+WantedBy=multi-user.target
