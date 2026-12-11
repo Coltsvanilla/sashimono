@@ -47,3 +47,14 @@
 - AMD(amdgpu、radeonsi)と NVIDIA(nouveau)は、機械がなく、確かめていない。AMD と NVIDIA のドライバはモジュールなので、起動のとき X が先に始まると、greeter(ログイン画面)が llvmpipe になることがある(ログインしたあとのセッションは、ドライバが読み込まれたあと)。早い時期にドライバを読む(initramfs に入れる)かどうかは、実機で見てから決める
 - NVIDIA の Turing 以降の GSP のファームウェア(約 100 MB)は入れていない。その世代では nouveau が動かず、llvmpipe で描く
 - 動画の再生を GPU で行う部品(libva、intel-media-driver)は、動画のアプリ(段階 1)と合わせて入れる
+
+## 追記: 音がホワイトノイズになった(2026-12-12)
+
+GPU の直しを入れた ISO を実機(東芝 dynabook B65/J)で試すと、スピーカーから出る音がホワイトノイズだった(YouTube を再生したとき。音量を下げてもノイズは小さくならなかった)。
+
+- **原因の見立て**: カーネルの設定で、HD-audio のコーデックのドライバ(Realtek、HDMI、Conexant、Cirrus、VIA、CMedia)が全部切れていて、汎用のドライバだけで動いていた。dynabook の多くが持つ Realtek のチップでは、汎用のドライバだとミキサーの割り当てがずれる。この設定は 0.1 からの引き継ぎ(GPU の直しで音の部分は変えていない)。HDMI の音も出ない状態だった
+- **直し**: `config/config-7.3.8` で、`SND_HDA_CODEC_REALTEK`、`HDMI`、`CONEXANT`、`CIRRUS`、`VIA`、`CMEDIA` をモジュールにした。`09-kernel.sh` の確認に、Realtek、HDMI、Conexant を足した。更新の置き場の linux は 7.3.8-4
+- **結果**: 実機で YouTube の音が正しく再生された。VM(Intel HDA の模擬)では、直す前から PipeWire の出力は見えていた(VM には Realtek のチップがないので、VM では確かめられなかった)。`tools/test-gpu-update.sh` に、コーデックのモジュールが入ったことの確認を足し、全部 OK
+- ISO は 1,476,546,560 バイト(sha256 `0f2244fa…da3076`)
+
+躓いたこと: VM のキーボードは jp106 で、`&` などが化けるため、診断のコマンドは記号を避けて打った。

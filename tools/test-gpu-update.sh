@@ -34,10 +34,11 @@ pacman -Q mesa llvm SPIRV-Tools linux linux-firmware-gpu sashimono-base
 pacman -Q mesa | grep -q 'mesa 26.1.7-3'; ok $? "mesa が新しい(26.1.7-3。依存に SPIRV-Tools を足した版)"
 pacman -Q llvm > /dev/null 2>&1; ok $? "llvm が、mesa の依存で入った"
 pacman -Q linux-firmware-gpu > /dev/null 2>&1; ok $? "linux-firmware-gpu が、linux の依存で入った"
-pacman -Q linux | grep -q 'linux 7.3.8-3'; ok $? "linux が新しい(7.3.8-3)"
+pacman -Q linux | grep -q 'linux 7.3.8-4'; ok $? "linux が新しい(7.3.8-4。音のコーデックを足した版)"
 missing=$(ldd /usr/lib/libgallium-26.1.7.so | grep -c "not found"); [ "$missing" = 0 ]; ok $? "libgallium に、足りないライブラリがない"
 ls /usr/lib/firmware/amdgpu/* /usr/lib/firmware/i915/*dmc* > /dev/null 2>&1; ok $? "ファームウェア(amdgpu、i915 の DMC)が入った"
 [ "$(readlink /boot/vmlinuz)" = "vmlinuz-7.3.8-lfs-13.1-systemd" ] && [ -e /boot/vmlinuz.old ]; ok $? "/boot/vmlinuz が新しいカーネルを指し、前のカーネルが .old に残った"
+ls /usr/lib/modules/7.3.8/kernel/sound/hda/codecs/realtek/snd-hda-codec-alc269.ko* /usr/lib/modules/7.3.8/kernel/sound/hda/codecs/hdmi/snd-hda-codec-hdmi.ko* > /dev/null 2>&1; ok $? "音のコーデック(Realtek、HDMI)のモジュールが入った"
 zcat /boot/initrd.img | cpio -it --quiet 2> /dev/null | grep -q 'firmware/i915/'; ok $? "initramfs に i915 のファームウェアが入った"
 pacman -Qk 2>&1 | grep -v ' 0 missing' | grep -v '^warning: database' > /tmp/qk.txt; [ ! -s /tmp/qk.txt ]; ok $? "pacman -Qk で、欠けているファイルがない"
 head -5 /tmp/qk.txt
