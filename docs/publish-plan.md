@@ -105,9 +105,18 @@ J-PlatPat で「SASHIMONO」と「サシモノ」を、区分 09 と 42 で検�
 - [x] Releases に、ISO、`SHA256SUMS` と署名、対応するソースを置く。パッケージの置き場(`repo`)も置く
   2026-12-11 に公開した(利用者が決めた)。https://github.com/Coltsvanilla/sashimono (公開のリポジトリ。コミット d88b065、タグ `v0.1` と `repo`)。下書きで全部上げてから公開した。上げた 661 ファイルは、GitHub の示すチェックサムが全部、手元と同じ。`v0.1` が「最新」、`repo` は「最新」にしない
 - [ ] 公開したものを、別の場所でダウンロードし直して、チェックサムと署名を確かめる。VM で、公開した置き場から `sashimono-update` が動くことを確かめる
-  2026-12-11: 公開した URL からダウンロードし直し、公開鍵だけの鍵束で `SHA256SUMS` の署名と、ISO のチェックサムが合った。置き場の `sashimono.db` と、パッケージ 1 つ(bash)の署名も合った。残り: VM での `sashimono-update`
+  2026-12-11: 公開した URL からダウンロードし直し、公開鍵だけの鍵束で `SHA256SUMS` の署名と、ISO のチェックサムが合った。置き場の `sashimono.db` と、パッケージ 1 つ(bash)の署名も合った。
+  2026-12-11(VM で `sashimono-update`): 公開した ISO のライブ起動で、一覧の取得と `check`(「更新はありません」)はできたが、パッケージをダウンロードして入れると、pacman が最後の後片付け(ldconfig)で止まった。curl 8.20 以降と pacman 7.1 の、知られた不具合(curl の issue 21466)。Arch と同じ手直しを当て(0c9c0ac)、あわせて strip の取りこぼし(pipefail の下の `readelf | grep -q`)と、カーネルのリンクが登録に入ることを直した(8db72be)。
+  利用者が決めて、**0.1 の ISO を差し替えた**(同じ日)。final3 の木で pacman だけ作り直し、strip と登録をやり直して、ISO と置き場を作った。版が上がったのは 24 個(pacman と、strip で小さくなった 23 個。違うのは、デバッグ情報を取り除いたファイルだけであることを確かめた)。置き場には、新しいパッケージ 24 個と署名、一覧(db)だけを足した。公開のリポジトリにも、新しいコミット(22aa31a)で写した
+  - 新しい ISO(sha256 `a80dcf0b…3f51c34f4`): 公開の置き場から入れ直しても止まらない。pacman 7.1.0-2
+  - 前の ISO: リリースノートの 2 回に分けた更新(`pacman -Syuw` のあと `pacman -Su`)で 24 個が入り、そのあとの `pacman -S` と `sashimono-update apply` も止まらなかった
+  - 更新のあと `/etc/machine-id.pacnew` と `/etc/fstab.pacnew` ができ、`sashimono-update` が「取り込んでください」と出していた(NoUpgrade のファイルは、pacman が必ず *.pacnew を置く。machine-id は機械ごとに違うので、取り込むと困る)。`sashimono-update` が apply のあとで NoUpgrade の *.pacnew を消し、status の一覧からも外すようにした(cd7fc09)。sashimono-base 0.1-2 として置き場に置き(利用者が決めた)、公開のリポジトリにも写した(e91ce6c)。ISO は差し替えていないので、今の ISO から入れた機械は、最初の更新の 1 回だけ、前の案内が出る
   公開のリポジトリは、この非公開のリポジトリの写し。直したものを公開するときは、変えたファイルを写して、新しいコミットで push する(履歴は書き換えない)
-- [ ] お知らせ(どこで知らせるかは利用者が決める。例: 自分の SNS、Qiita や Zenn の記事)
+- [x] お知らせ(どこで知らせるかは利用者が決める。例: 自分の SNS、Qiita や Zenn の記事)
+  2026-12-11: 利用者が Zenn に記事を出し(https://zenn.dev/coltsvanilla/articles/7d28788773a9fe)、X で知らせた。記事の下書きは Claude が書き、AI を使ったことも書いた
+- [x] 実機で確かめる(利用者。東芝 dynabook B65/J、USB メモリ)
+  2026-12-11: 公開した ISO を USB メモリに書くと、ライブ起動が止まった(「Could not mount /dev/disk/by-label/SASHIMONO_LIVE」)。grub-mkrescue の ISO は、Mac 用の HFS+ の区画にも同じラベルが付き、by-label がそちらを指していた(VM で ISO をディスクとしてつなぐと再現した)。initramfs の init が「ラベルが合い、iso9660 で、LiveOS/rootfs.squashfs があるもの」を探すように直した(653ae3a)
+  直したあと、Wi-Fi、音、明るさのつまみは動いたが、Fn キーでの明るさの切り替えが効かなかった。toshiba_acpi が、要る IIO がなくて選ばれていなかった。利用者が決めて、主なメーカーのキーのドライバをまとめてカーネルに足した(7b0310c)。final3 の木で、カーネル、initramfs、登録、ISO を作り直した。版が上がったのは linux(7.3.8-2)と sashimono-base(0.1-4)だけ。新しい ISO(sha256 `f64a60c7…9d5ce09`)は、VM で USB のようにつないだ形(BIOS、UEFI)と DVD の形で起動し、実機でライブ起動、Wi-Fi、音、明るさのキー、電池の表示、インストールとログインを確かめた
 
 ### 段階 5: 公開のあと
 

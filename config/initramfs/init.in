@@ -68,24 +68,45 @@ do_mount_root()
 #   LiveOS/live-layer.squashfs  ライブのときだけ必要な設定(自動ログインなど。あれば重ねる)
 #   書き込みは、メモリ上の tmpfs に入る(電源を切ると消える)
 # 重ねる前の土台は、起動後も /run/live/squash に残る(インストーラーが、ここから写す)。
+# ライブの媒体を探して、/run/live/iso につなぐ。見つかれば 0 を返し、$device に入れる。
+# /dev/disk/by-label/$isolabel は使わない。grub-mkrescue の ISO を USB メモリに書くと、
+# 中の Mac 用の HFS+ の区画にも同じラベルが付いていて、そちらを指すことがあるため。
+# 「ラベルが合い、形式が iso9660 で、中に LiveOS/rootfs.squashfs がある」ものを選ぶ。
+find_live_medium()
+{
+   for b in /sys/class/block/* ; do
+       dev=/dev/${b##*/}
+       case ${b##*/} in loop*|ram*|zram*) continue ;; esac
+       [ -b "$dev" ] || continue
+       [ "$(blkid -s TYPE -o value "$dev" 2> /dev/null)" = iso9660 ] || continue
+       [ "$(blkid -s LABEL -o value "$dev" 2> /dev/null)" = "$isolabel" ] || continue
+       mount -n -t iso9660 -o ro "$dev" /run/live/iso 2> /dev/null || continue
+       if [ -f /run/live/iso/LiveOS/rootfs.squashfs ]; then
+           device=$dev
+           return 0
+       fi
+       umount -n /run/live/iso
+   done
+   return 1
+}
+
 do_mount_live()
 {
    mkdir -p /run/live/iso /run/live/squash /run/live/layer /run/live/ram /.root
-   device=/dev/disk/by-label/$isolabel
 
    # USB メモリや光学ドライブは、現れるのが遅いので、最大 60 秒待つ
    n=0
-   while [ ! -b "$device" ] && [ $n -lt 60 ] ; do
+   until find_live_medium ; do
+       if [ $n -ge 60 ] ; then
+           printf "The live medium (label %s) was not found.\n" "$isolabel"
+           printf "Please fix this problem and exit this shell.\n\n"
+           problem
+           n=0
+       fi
        sleep 1
        n=$((n + 1))
    done
-   while [ ! -b "$device" ] ; do
-       printf "The live medium (label %s) was not found.\n" "$isolabel"
-       printf "Please fix this problem and exit this shell.\n\n"
-       problem
-   done
 
-   mount -n -t iso9660 -o ro "$device" /run/live/iso || { echo "Could not mount $device"; problem; }
    mount -n -t squashfs -o ro /run/live/iso/LiveOS/rootfs.squashfs /run/live/squash || { echo "Could not mount rootfs.squashfs"; problem; }
    lower=/run/live/squash
    if [ -f /run/live/iso/LiveOS/live-layer.squashfs ]; then
