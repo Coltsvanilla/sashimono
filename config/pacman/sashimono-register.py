@@ -26,7 +26,10 @@ import sys
 import time
 
 EXCLUDE_TREES = ["dev", "proc", "sys", "run", "tmp", "mnt", "media", "home", "root", "sources", "lost+found",
-                 "var/log", "var/cache", "var/tmp", "var/lib/sashimono", "var/lib/blfs-built", "var/lib/pacman"]
+                 "var/log", "var/cache", "var/tmp", "var/lib/sashimono", "var/lib/blfs-built", "var/lib/pacman",
+                 # カーネルの決まった名前のリンク。13-iso.sh とインストーラーが作り、更新のフックが付け替える。
+                 # パッケージに入れると、入れた機械にもうあるリンクとぶつかって、更新が失敗する
+                 "boot/vmlinuz", "boot/initrd.img", "boot/vmlinuz.old", "boot/initrd.img.old"]
 BASE = "sashimono-base"
 
 # 記録の名前(ステップの名前)が、ソフトの名前と違うもの。キー: 名前を小文字にして記号を除いたもの

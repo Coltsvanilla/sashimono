@@ -37,6 +37,27 @@ EOT
 if [ -x /usr/bin/pacman ] && ! ldd /usr/bin/pacman | grep -q libgpgme; then rm -f "$DONE/pacman-7.1.0"; fi
 
 pkg https://gitlab.archlinux.org/pacman/pacman/-/releases/v7.1.0/downloads/pacman-7.1.0.tar.xz 90e728aaed08b25d88c1ad0ad952f8ed << 'EOT'
+# curl 8.20 から、pacman が fork した子の中で curl の後片付けをすると、止まる(curl の issue 21466)。
+# ダウンロードしたあとで、ldconfig やフックを動かすところで、pacman が終わらなくなる。
+# Arch の pacman のパッケージが当てている手直し(0001-libalpm-invalidate-curl-data-in-child.patch、
+# Christian Hesse、2026-04-30)と同じものを当てる。上流の pacman にはまだ入っていない。
+patch -Np1 << 'PATCH'
+--- a/lib/libalpm/util.c
++++ b/lib/libalpm/util.c
+@@ -673,6 +673,11 @@ int _alpm_run_chroot(alpm_handle_t *handle, const char *cmd, char *const argv[],
+ 			close(cwdfd);
+ 		}
+
++#ifdef HAVE_LIBCURL
++		/* invalidate the curl data - we must not touch it in child */
++		handle->curlm = NULL;
++#endif
++
+ 		/* use fprintf instead of _alpm_log to send output through the parent */
+ 		/* don't chroot() to "/": this allows running with less caps when the
+ 		 * caller puts us in the right root */
+PATCH
+grep -q 'handle->curlm = NULL;' lib/libalpm/util.c || { echo "=== NG: the curl-in-child patch did not apply ==="; exit 1; }
 mkdir build
 cd build
 meson setup --prefix=/usr --buildtype=release \

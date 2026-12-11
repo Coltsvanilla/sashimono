@@ -45,7 +45,9 @@ n=0; skipped=0
 while IFS= read -r -d '' f; do
   [ -L "$f" ] && continue
   is_elf "$f" || continue
-  readelf -S "$f" 2> /dev/null | grep -q '\.debug_info' || continue
+  # パイプにしない: grep -q が先に終わると readelf が SIGPIPE で終わり、pipefail のために
+  # 「デバッグ情報なし」と見なされて、たまに取り除かれないファイルが出ていた
+  grep -q '\.debug_info' <(readelf -S "$f" 2> /dev/null) || continue
   case $f in *.chk) continue ;; esac
   [ -e "${f%.so*}.chk" ] && continue
   if [ -n "$(getfattr --absolute-names -d -m - "$f" 2> /dev/null)" ]; then

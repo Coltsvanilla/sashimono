@@ -22,7 +22,7 @@ sed -e "/^int (\*xstat)/s/()/(const char * restrict,  struct stat * restrict)/" 
             --enable-mt   \
             --with-rmt=/usr/libexec/rmt
 make
-make install
+make install-strip    # この段階は 25-strip.sh より後なので、ここで取り除く
 EOF
 
 install -m755 "$CONF/initramfs/mkinitramfs" /usr/sbin/mkinitramfs
