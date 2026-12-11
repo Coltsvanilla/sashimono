@@ -14,7 +14,8 @@ Sashimono(指物)の最初の公開版です。LFS 13.1-systemd と BLFS の本�
 | `sashimono-signing-key.asc` | 署名の公開鍵(指紋 `0293 D61D 0852 7E48 DB7E  36F5 2341 0C61 9AF3 B13F`) |
 | `sashimono-0.1-sources-lfs.tar` | 対応するソース(LFS の分)と、ビルドのスクリプト、ソースのチェックサム(`SHA256SUMS`) |
 | `sashimono-0.1-sources-blfs.tar` | 対応するソース(BLFS の分。デスクトップなど) |
-| `sashimono-0.1-sources.sha256` | 上の 2 つの tar のチェックサム |
+| `sashimono-0.1-sources-gpu.tar` | 対応するソース(2026-12-12 に足した、GPU のドライバのための LLVM と SPIRV の部品) |
+| `sashimono-0.1-sources.sha256` | 上の 3 つの tar のチェックサム |
 
 確かめ方、USB メモリへの書き方、インストールのしかたは、README を見てください。
 
