@@ -1,0 +1,9 @@
+# パッケージごとの依存(tools/sashimono-mkpkg.py が読む)。1 行に「パッケージ名: 依存するパッケージ ...」。# から後ろはコメント。
+# 基本のソフトのパッケージは、できあがったツリーをそのまま詰めるので、依存が記録に入っていない。
+# 更新で新しいパッケージが届くように、「あとから増えたもの」への依存だけを、ここに書く。
+# 依存を変えると、そのパッケージの版(pkgrel)が上がる。
+
+# Mesa の GPU ドライバ(libgallium)は、libLLVM(llvmpipe、radeonsi)と libSPIRV-Tools(iris)を使う(2026-12-12。tools/test-gpu-update.sh で、SPIRV-Tools の書き漏れが見つかった)
+mesa: llvm SPIRV-Tools
+# カーネルのモジュール(i915、amdgpu、radeon、nouveau、xe)が読む GPU のファームウェア
+linux: linux-firmware linux-firmware-gpu

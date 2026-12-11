@@ -5,7 +5,7 @@
 「(手書き)」は、自動で判定できなかったものを、配布元の説明を元に人が書いたもの。
 公開する前に、特に「要確認」と、末尾の「個別の注意」を、人が確かめる。
 
-全 330 件のうち、文面から判定できなかったもの(要確認): 0 件。
+全 333 件のうち、文面から判定できなかったもの(要確認): 0 件。
 
 ## ライセンスごとの件数
 
@@ -21,7 +21,7 @@
 | LGPL-2.0 | 17 |
 | LGPL-3.0 | 14 |
 | ISC | 14 |
-| Apache-2.0 | 12 |
+| Apache-2.0 | 13 |
 | Zlib | 10 |
 | LGPL-2.1-or-later | 6 |
 | Artistic | 4 |
@@ -39,6 +39,7 @@
 | LGPL-2.0-or-later | 2 |
 | GPL-2.0-only | 2 |
 | 再配布可のバイナリ(自由なソフトウェアではない。ファイルごとに条件が違う。Sashimono は Wi-Fi の分だけを入れる。WHENCE と LICENSES/) | 1 |
+| 再配布可のバイナリ(自由なソフトウェアではない。ファイルごとに条件が違う。Sashimono は GPU の分(Intel の i915 と xe、AMD の amdgpu と radeon、NVIDIA の小さいもの)だけを入れる。WHENCE と LICENSES/。LICENSE.i915、LICENSE.xe、LICENSE.amdgpu、LICENSE.radeon、LICENCE.nvidia) | 1 |
 | ライセンスの文面なし(IANA が公開している、プロトコルとサービスの番号の登録データ) | 1 |
 | Vim | 1 |
 | Unlicense | 1 |
@@ -75,6 +76,7 @@
 | BSD-3-Clause AND Apache-2.0 AND BSD-2-Clause AND MIT AND NAIST-2003(部品と辞書のデータごとに違う。ほかに沖縄の辞書と郵便番号のデータ。data/installer/credits_en.html) | 1 |
 | Artistic-1.0-Perl OR GPL-1.0-or-later | 1 |
 | Apache-2.0(同梱の TinyCC は LGPL-2.1-or-later) | 1 |
+| Apache-2.0 WITH LLVM-exception(Mesa が使う libLLVM だけを入れる。clang、コマンド、ヘッダーは入れない。LICENSE.TXT) | 1 |
 | alg-sha1-public-domain | 1 |
 | AFL-2.1 | 1 |
 | AFL-2.0 | 1 |
@@ -267,7 +269,9 @@
 | lightdm-gtk-greeter | 2.0.9 | GPL-3.0 | COPYING |
 | linux | 7.3.8 | GPL-2.0-only WITH Linux-syscall-note (手書き) | COPYING |
 | linux-firmware | 20261124 | 再配布可のバイナリ(自由なソフトウェアではない。ファイルごとに条件が違う。Sashimono は Wi-Fi の分だけを入れる。WHENCE と LICENSES/) (手書き) | LICENSE,LICENSE-CRITERIA.md,LICENSES/LICENCE.Abilis,LICENSES/LICENCE.HP,LICENSES/LICENCE.IntcSST2,LICENSES/LICENCE.Marvell,LICENSES/LICENCE.NXP,LICENSES/LICENCE.Netronome,LICENSES/LICENCE.OLPC,LICENSES/LICENCE.adsp_sst,LICENSES/LICENCE.advansys,LICENSES/LICENCE.agere,LICENSES/LICENCE.alacritech,LICENSES/LICENCE.atheros_firmware,LICENSES/LICENCE.bnx2,LICENSES/LICENCE.bnx2x,LICENSES/LICENCE.broadcom_bcm43xx,LICENSES/LICENCE.ca0132,LICENSES/LICENCE.cadence,LICENSES/LICENCE.cavium,LICENSES/LICENCE.cavium_liquidio,LICENSES/LICENCE.chelsio_firmware,LICENSES/LICENCE.cnm,LICENSES/LICENCE.cw1200,LICENSES/LICENCE.cw1200-sdd,LICENSES/LICENCE.cxgb3,LICENSES/LICENCE.cypress,LICENSES/LICENCE.dabusb,LICENSES/LICENCE.e100,LICENSES/LICENCE.emi26,LICENSES/LICENCE.ene_firmware,LICENSES/LICENCE.fw_sst_0f28,LICENSES/LICENCE.go7007,LICENSES/LICENCE.ibt_firmware,LICENSES/LICENCE.inside-secure,LICENSES/LICENCE.it913x,LICENSES/LICENCE.iwlwifi_firmware,LICENSES/LICENCE.kaweth,LICENSES/LICENCE.keyspan,LICENSES/LICENCE.lenovo |
+| linux-firmware-gpu | 20261124 | 再配布可のバイナリ(自由なソフトウェアではない。ファイルごとに条件が違う。Sashimono は GPU の分(Intel の i915 と xe、AMD の amdgpu と radeon、NVIDIA の小さいもの)だけを入れる。WHENCE と LICENSES/。LICENSE.i915、LICENSE.xe、LICENSE.amdgpu、LICENSE.radeon、LICENCE.nvidia) (手書き) | LICENSE,LICENSE-CRITERIA.md,LICENSES/LICENCE.Abilis,LICENSES/LICENCE.HP,LICENSES/LICENCE.IntcSST2,LICENSES/LICENCE.Marvell,LICENSES/LICENCE.NXP,LICENSES/LICENCE.Netronome,LICENSES/LICENCE.OLPC,LICENSES/LICENCE.adsp_sst,LICENSES/LICENCE.advansys,LICENSES/LICENCE.agere,LICENSES/LICENCE.alacritech,LICENSES/LICENCE.atheros_firmware,LICENSES/LICENCE.bnx2,LICENSES/LICENCE.bnx2x,LICENSES/LICENCE.broadcom_bcm43xx,LICENSES/LICENCE.ca0132,LICENSES/LICENCE.cadence,LICENSES/LICENCE.cavium,LICENSES/LICENCE.cavium_liquidio,LICENSES/LICENCE.chelsio_firmware,LICENSES/LICENCE.cnm,LICENSES/LICENCE.cw1200,LICENSES/LICENCE.cw1200-sdd,LICENSES/LICENCE.cxgb3,LICENSES/LICENCE.cypress,LICENSES/LICENCE.dabusb,LICENSES/LICENCE.e100,LICENSES/LICENCE.emi26,LICENSES/LICENCE.ene_firmware,LICENSES/LICENCE.fw_sst_0f28,LICENSES/LICENCE.go7007,LICENSES/LICENCE.ibt_firmware,LICENSES/LICENCE.inside-secure,LICENSES/LICENCE.it913x,LICENSES/LICENCE.iwlwifi_firmware,LICENSES/LICENCE.kaweth,LICENSES/LICENCE.keyspan,LICENSES/LICENCE.lenovo |
 | Linux-PAM | 1.7.2 | BSD-2-Clause | COPYING,Copyright,libpamc/License |
+| llvm | 22.1.8 | Apache-2.0 WITH LLVM-exception(Mesa が使う libLLVM だけを入れる。clang、コマンド、ヘッダーは入れない。LICENSE.TXT) (手書き) | LICENSE.TXT,bolt/LICENSE.TXT,clang-tools-extra/LICENSE.TXT,clang/LICENSE.TXT,compiler-rt/LICENSE.TXT,flang-rt/LICENSE.TXT,flang/LICENSE.TXT,libc/LICENSE.TXT,libclc/LICENSE.TXT,libcxx/LICENSE.TXT,libcxxabi/LICENSE.TXT,libsycl/LICENSE.txt,libunwind/LICENSE.TXT,lld/LICENSE.TXT,lldb/LICENSE.TXT,llvm/LICENSE.TXT,mlir/LICENSE.TXT,openmp/LICENSE.TXT,orc-rt/LICENSE.TXT,polly/LICENSE.TXT |
 | lua | 5.4.8 | MIT (手書き) | - |
 | lxde-icon-theme | 0.5.1 | LGPL-3.0 | COPYING |
 | lz4 | 1.10.0 | BSD-2-Clause,GPL-2.0 | LICENSE,examples/COPYING,lib/LICENSE,programs/COPYING,tests/COPYING |
@@ -330,6 +334,7 @@
 | simdutf | 9.0.0 | Apache-2.0,MIT | LICENSE-APACHE,LICENSE-MIT |
 | smproxy | 1.0.8 | HPND | COPYING |
 | sound-theme-freedesktop | 0.8 | GPL-2.0-or-later, CC-BY-3.0, CC-BY-SA(音ごとに違う。CREDITS) (手書き) | COPYING |
+| SPIRV-Tools | 1.4.357.0 | Apache-2.0 | LICENSE |
 | sqlite-autoconf | 3530400 | BSD-2-Clause | autosetup/LICENSE,tea/license.terms |
 | startup-notification | 0.12 | GPL-2.0,LGPL-2.0 | COPYING |
 | sudo | 1.9.17p2 | BSD-3-Clause,ISC,Zlib | LICENSE.md |

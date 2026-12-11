@@ -131,6 +131,8 @@ manual() {
     '!qtbase')                 echo "LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only(Qt のオープンソース版。同梱の部品は別。LICENSES/)" ;;
     '!vscodium')               echo "MIT(VSCodium の配布元のバイナリ。Electron、Chromium などの部品は LICENSES.chromium.html と ThirdPartyNotices.txt)" ;;
     '!linux-firmware')         echo "再配布可のバイナリ(自由なソフトウェアではない。ファイルごとに条件が違う。Sashimono は Wi-Fi の分だけを入れる。WHENCE と LICENSES/)" ;;
+    '!linux-firmware-gpu')     echo "再配布可のバイナリ(自由なソフトウェアではない。ファイルごとに条件が違う。Sashimono は GPU の分(Intel の i915 と xe、AMD の amdgpu と radeon、NVIDIA の小さいもの)だけを入れる。WHENCE と LICENSES/。LICENSE.i915、LICENSE.xe、LICENSE.amdgpu、LICENSE.radeon、LICENCE.nvidia)" ;;
+    '!llvm')                   echo "Apache-2.0 WITH LLVM-exception(Mesa が使う libLLVM だけを入れる。clang、コマンド、ヘッダーは入れない。LICENSE.TXT)" ;;
     '!libnl')                  echo "LGPL-2.1-only" ;;   # COPYING は LGPL 2.1 の文面。その中に GPL の名前が出るので、自動では GPL も出る
     wpa_supplicant)            echo "BSD-3-Clause(COPYING と README)" ;;
     '!goose')                echo "Apache-2.0(同梱の TinyCC は LGPL-2.1-or-later)" ;;
@@ -163,7 +165,7 @@ export -f scan_one classify name_ver license_files collect_one
 tarballs() {
   for d in "$SRCS" "$SRCS/blfs"; do
     [ -d "$d" ] && find "$d" -maxdepth 1 -type f \( -name '*.tar.*' -o -name '*.tgz' \) -printf '%p\n'
-  done | sort
+  done | sort | grep -vE '/(SPIRV-Headers|SPIRV-LLVM-Translator|libclc)-[0-9]'   # Mesa を作るときだけ使い、できあがりには入れないもの(02-3-llvm-prune.sh)
 }
 
 if [ "${1:-}" = --collect ]; then

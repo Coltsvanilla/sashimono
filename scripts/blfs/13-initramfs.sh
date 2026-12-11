@@ -44,5 +44,9 @@ for f in init usr/lib/systemd/systemd-udevd usr/bin/kmod usr/sbin/switch_root us
   echo "$LIST" | grep -qx "$f" || { echo "=== NG: $f is not in $IMG ==="; exit 1; }
 done
 echo "$LIST" | grep -q '/nvme\.ko' || { echo "=== NG: nvme.ko is not in $IMG ==="; exit 1; }
+# 組み込みの i915 が、起動のすぐあとに読むファームウェア(DMC など)が入っていること(2026-12-12)
+if ls /usr/lib/firmware/i915/* > /dev/null 2>&1; then
+  echo "$LIST" | grep -q 'usr/lib/firmware/i915/' || { echo "=== NG: no i915 firmware in $IMG ==="; exit 1; }
+fi
 ls -l "$IMG"
 echo "=== ALL OK: initramfs ($IMG) ==="

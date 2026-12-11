@@ -153,6 +153,17 @@ if [ -d /usr/lib/firmware ]; then
       [ -e "$f" ] && cp -L --parents "$f" $WDIR
     done
   done
+  # カーネルに組み込みの i915(Intel の GPU)が求めるファームウェア(DMC など。画面の省電力に要る)。
+  # 組み込みのドライバは、起動のすぐあと(initramfs の中にいる間)にファームウェアを読むので、ここに入れておく。
+  # 組み込みのドライバのファームウェアは、modules.builtin.modinfo に「i915.firmware=名前」の形で書いてある(2026-12-12)
+  if [ -f /usr/lib/modules/$KERNEL_VERSION/modules.builtin.modinfo ]; then
+    tr '\0' '\n' < /usr/lib/modules/$KERNEL_VERSION/modules.builtin.modinfo | sed -n 's/^i915\.firmware=//p' | sort -u |
+    while read -r fw; do
+      for f in /usr/lib/firmware/$fw /usr/lib/firmware/$fw.zst /usr/lib/firmware/$fw.xz; do
+        [ -e "$f" ] && cp -L --parents "$f" $WDIR
+      done
+    done
+  fi
 fi
 
 ( cd $WDIR ; find . | cpio -o -H newc --quiet | gzip -9 ) > $INITRAMFS_FILE

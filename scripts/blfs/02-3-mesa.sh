@@ -2,8 +2,12 @@
 # 段階2の2-3: 画面の描画(Mesa)。起動した LFS で実行する: sudo bash 02-3-mesa.sh
 # 手順: https://www.linuxfromscratch.org/blfs/view/13.1-systemd/x/mesa.html
 #
-# 本は全ドライバーを作るが、ここでは VirtualBox 向けの svga と、予備の softpipe だけにする。
-# 大きな LLVM が不要になる。Wayland と Vulkan は使わない。
+# 本は全ドライバーを作る。ここでは、実機と VM で使うものだけにする(2026-12-12 に、実機向けを足した):
+#   iris(Intel の第 8 世代以降)、crocus(Intel の第 4〜7 世代)、radeonsi(AMD の HD 7000 以降)、r600(AMD の HD 2000〜6000)、
+#   nouveau(NVIDIA)、llvmpipe(GPU が使えないときの予備。softpipe よりずっと速い)、svga(VirtualBox、VMware)、virgl(QEMU)
+# 0.1 は svga と softpipe だけで(LLVM を避けるため)、実機では描画が全部 CPU の softpipe になり、実用にならないほど重かった。
+# 前に 02-3-llvm.sh で LLVM と SPIRV の部品を入れておく。Wayland と Vulkan は使わない。
+# 動画の符号(video-codecs)は、本の通り、特許のないものだけ(標準)。
 source "$(dirname "$(readlink -f "$0")")/lib.sh"
 
 export XORG_PREFIX=/usr
@@ -40,9 +44,9 @@ meson setup ..                              \
       --prefix=$XORG_PREFIX                 \
       --buildtype=release                   \
       -D platforms=x11                      \
-      -D gallium-drivers=svga,softpipe      \
+      -D gallium-drivers=iris,crocus,radeonsi,r600,nouveau,llvmpipe,svga,virgl \
       -D vulkan-drivers=""                  \
-      -D llvm=disabled                      \
+      -D llvm=enabled                       \
       -D valgrind=disabled                  \
       -D libunwind=disabled
 ninja
@@ -51,6 +55,11 @@ EOF
 
 for f in /usr/lib/libGL.so /usr/lib/libEGL.so /usr/lib/libgbm.so /usr/bin/glxinfo; do
   [ -e "$f" ] || { echo "=== NG: missing $f ==="; exit 1; }
+done
+
+# 実機のドライバが入ったことを確かめる(入っていないと、描画が全部 CPU になって重い)
+for d in iris crocus radeonsi nouveau llvmpipe svga virgl; do
+  grep -aq "$d" /usr/lib/libgallium-*.so || { echo "=== NG: Mesa has no $d driver ==="; exit 1; }
 done
 
 echo

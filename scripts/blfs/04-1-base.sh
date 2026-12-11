@@ -10,15 +10,7 @@ source "$(dirname "$(readlink -f "$0")")/lib.sh"
 
 MESON_BUILD=$'mkdir build\ncd build\nmeson setup --prefix=/usr --buildtype=release ..\nninja\nninja install'
 
-pkg https://download.gnome.org/sources/libxml2/2.15/libxml2-2.15.4.tar.xz 9f5edcbe69198835cb45b4fb2a6d761b << 'EOF'
-sed -i "/'git'/,+3d" meson.build
-mkdir build
-cd build
-meson setup .. --prefix=/usr --buildtype=release -D history=enabled -D icu=disabled
-ninja
-ninja install
-sed "s/--static/--shared/" -i /usr/bin/xml2-config
-EOF
+# libxml2 と CMake(とその前に必要なもの)は、02-3-cmake.sh に移した(LLVM と Mesa が先に使うため)
 
 # GLib は一度入れてから GObject Introspection を作り、それを有効にして作り直す
 fetch https://www.linuxfromscratch.org/patches/blfs/13.1/glib-skip_warnings-1.patch 729287ad0c60b5b2d6ca9ec4a19d8cec
@@ -69,42 +61,6 @@ ninja
 ninja install
 chown -v root:messagebus /usr/libexec/dbus-daemon-launch-helper
 chmod -v 4750 /usr/libexec/dbus-daemon-launch-helper
-EOF
-
-# --- CMake と、その前に必要なもの
-pkg https://github.com/nghttp2/nghttp2/releases/download/v1.70.0/nghttp2-1.70.0.tar.xz 3df2b4b51caa13b76032bfd2d11d4ab2 << 'EOF'
-./configure --prefix=/usr --disable-static --enable-lib-only --docdir=/usr/share/doc/nghttp2-1.70.0
-make
-make install
-EOF
-
-pkg https://curl.se/download/curl-8.24.0.tar.xz ca72172ff882c04afed32a4caf99c28a << 'EOF'
-./configure --prefix=/usr --disable-static --with-openssl --with-ca-path=/etc/ssl/certs
-make
-make install
-EOF
-
-pkg https://github.com/libarchive/libarchive/releases/download/v3.8.11/libarchive-3.8.11.tar.xz 06cd808c8b79ec02fa580e305eede08f << 'EOF'
-./configure --prefix=/usr --disable-static
-make
-make install
-ln -sfv bsdunzip /usr/bin/unzip
-EOF
-
-pkg https://dist.libuv.org/dist/v1.52.1/libuv-v1.52.1.tar.gz db711bbe3822dd4fe51fad0cd78baa57 << 'EOF'
-sh autogen.sh
-./configure --prefix=/usr --disable-static
-make
-make install
-EOF
-
-pkg https://cmake.org/files/v4.4/cmake-4.4.2.tar.gz 6911f0379d901db23619413f092b99ef << 'EOF'
-sed -i '/"lib64"/s/64//' Modules/GNUInstallDirs.cmake
-./bootstrap --prefix=/usr --system-libs --mandir=/share/man --no-system-jsoncpp \
-            --no-system-cppdap --no-system-librhash --docdir=/share/doc/cmake-4.4.2 \
-            --parallel=$(nproc)
-make
-make install
 EOF
 
 pkg https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/3.2.1/libjpeg-turbo-3.2.1.tar.gz dad2613d70883fee715599d5f363bf46 << 'EOF'

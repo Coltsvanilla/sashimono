@@ -18,6 +18,20 @@ Sashimono(指物)の最初の公開版です。LFS 13.1-systemd と BLFS の本�
 
 確かめ方、USB メモリへの書き方、インストールのしかたは、README を見てください。
 
+## 2026-12-12 に、ISO をもう一度差し替えました(画面の描画が重かった不具合)
+
+実機で、画面の描画(ウィンドウの動き、Firefox、VSCodium)が、実用にならないほど重いことがありました。Mesa(画面を描く部品)を、VirtualBox 用のドライバと、CPU で描く予備の仕組み(softpipe)だけで作っていて、実機の GPU のドライバが入っていなかったためです。
+
+- **Intel(iris、crocus)、AMD(radeonsi、r600)、NVIDIA(nouveau)の GPU のドライバを入れました。** GPU が使えないときの予備は、softpipe より速い llvmpipe にしました
+- カーネルに、AMD、NVIDIA、新しい Intel の GPU のドライバを足しました。CPU の速さを、必要に応じて変える方式を標準にしました
+- GPU のファームウェア(Intel、AMD、NVIDIA の一部)を入れました
+
+東芝 dynabook B65/J(Intel HD Graphics 620)で、描画が `Mesa Intel(R) HD Graphics 620` の GPU で行われることを確かめました。**AMD と NVIDIA の機械では、まだ確かめていません。** NVIDIA の Turing 以降は、ファームウェアが大きいので入れていません(CPU で描きます)。
+
+**すでにインストールした方**は、`sudo sashimono-update apply` で更新し(約 175 MB)、再起動してください。更新で、新しいカーネルと GPU のドライバが入ります。起動できなければ、GRUB の「前のカーネル」で起動できます。
+
+対応するソースは、新しく `sashimono-0.1-sources-gpu.tar`(LLVM と SPIRV の部品)を足しました。
+
 ## 2026-12-11 の夜に、ISO をもう一度差し替えました
 
 実機(東芝 dynabook B65/J)で試して見つかった、次の 2 つを直しました。
@@ -73,6 +87,7 @@ sudo ldconfig
 ## 分かっている制限
 
 - インストーラーは、ディスク全体を使う形だけです(ほかの OS と並べて入れられません)
+- AMD と NVIDIA の GPU は、ドライバを入れましたが、実機では確かめていません(ログイン画面だけ CPU で描くことがあるかもしれません)
 - 実機で確かめた機種は、まだ少ないです(東芝 dynabook B65/J で、ライブ起動、Wi-Fi、音、明るさ、電池の表示、インストールとログインを確かめました)
 - Secure Boot には対応していません
 - 印刷はできません(cups のライブラリだけが入っています)

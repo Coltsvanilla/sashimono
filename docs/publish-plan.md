@@ -117,6 +117,7 @@ J-PlatPat で「SASHIMONO」と「サシモノ」を、区分 09 と 42 で検�
 - [x] 実機で確かめる(利用者。東芝 dynabook B65/J、USB メモリ)
   2026-12-11: 公開した ISO を USB メモリに書くと、ライブ起動が止まった(「Could not mount /dev/disk/by-label/SASHIMONO_LIVE」)。grub-mkrescue の ISO は、Mac 用の HFS+ の区画にも同じラベルが付き、by-label がそちらを指していた(VM で ISO をディスクとしてつなぐと再現した)。initramfs の init が「ラベルが合い、iso9660 で、LiveOS/rootfs.squashfs があるもの」を探すように直した(653ae3a)
   直したあと、Wi-Fi、音、明るさのつまみは動いたが、Fn キーでの明るさの切り替えが効かなかった。toshiba_acpi が、要る IIO がなくて選ばれていなかった。利用者が決めて、主なメーカーのキーのドライバをまとめてカーネルに足した(7b0310c)。final3 の木で、カーネル、initramfs、登録、ISO を作り直した。版が上がったのは linux(7.3.8-2)と sashimono-base(0.1-4)だけ。新しい ISO(sha256 `f64a60c7…9d5ce09`)は、VM で USB のようにつないだ形(BIOS、UEFI)と DVD の形で起動し、実機でライブ起動、Wi-Fi、音、明るさのキー、電池の表示、インストールとログインを確かめた
+  利用者が決めて、**0.1 の ISO をもう一度差し替えた**(同じ日)。v0.1 の ISO、`SHA256SUMS` と署名、ソースの tar、リリースノートを差し替え、置き場には linux 7.3.8-2 と sashimono-base 0.1-4 と署名、一覧(db)を足した。上げた 19 ファイルは、GitHub の示すチェックサムが全部、手元と同じ。公開のリポジトリにも、新しいコミット(082eec4)で写した
 
 ### 段階 5: 公開のあと
 
@@ -135,3 +136,4 @@ J-PlatPat で「SASHIMONO」と「サシモノ」を、区分 09 と 42 で検�
 
 GitHub の Releases の上限(2 GiB = 2,147,483,648 バイト)より、**約 26 MB しか小さくない**。ソフトを足すと、すぐに超える。
 超えたら、決めること 1 の B か C にするか、ISO を小さくする。小さくする候補は、Python の試験用のファイル(`/usr/lib/python3.14/test`、160 MB)と、ソフトの文書(`/usr/share/doc`、318 MB)を ISO から外すこと(pacman の記録との食い違いが出ないような外し方は、そのときに考える)。
+  2026-12-12(実機が重かった不具合): 公開した ISO は、実機でとても重かった。Mesa が VirtualBox 用の svga と softpipe だけで、実機の GPU のドライバがなかったため(`docs/stage6-gpu.md`)。LLVM と SPIRV を入れ、Mesa を iris、crocus、radeonsi、r600、nouveau、llvmpipe つきで作り直し、カーネルと GPU のファームウェアも足した。パッケージの依存を書けるようにして(mesa は llvm と SPIRV-Tools に依存)、0.1 の人も `sashimono-update apply` で受け取れるようにした(`tools/test-gpu-update.sh`。最初の試験で、依存の書き漏れが見つかった)。実機(dynabook)で `Mesa Intel(R) HD Graphics 620` になったことを確かめ、利用者が決めて、ISO を差し替え(sha256 `6fe62489…27b2e3`)、置き場には、新しいパッケージ 7 個と一覧を足した。追加のソースは `sashimono-0.1-sources-gpu.tar`。公開した置き場から、0.1 の木の複製で更新が届くことも確かめた
