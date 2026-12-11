@@ -32,6 +32,12 @@ sync_db() {
   exit 1
 }
 
+# /etc/pacman.conf の NoUpgrade のファイル(machine-id、fstab、hostname、passwd など、機械ごとに中身が違うもの)は、
+# 更新で上書きしない。pacman はそのとき、ビルドした機械の版を *.pacnew として必ず横に置くが、取り込むものではない
+# (machine-id を取り込むと、ほかの機械と同じ ID になる)。その *.pacnew の名前を出す
+noupgrade_pacnew() { pacman-conf NoUpgrade 2>/dev/null | sed 's|^/*|/|; s|$|.pacnew|'; }
+drop_noupgrade_pacnew() { noupgrade_pacnew | while IFS= read -r f; do rm -f -- "$f"; done; }
+
 case "$cmd" in
   check)
     need_root
@@ -49,6 +55,7 @@ case "$cmd" in
     before=$(pacman -Q linux 2>/dev/null)
     sync_db
     pacman -Su $yes || exit 1
+    drop_noupgrade_pacnew
     echo
     echo "=== 更新が終わりました: $(version) ==="
     [ "$(pacman -Q linux 2>/dev/null)" != "$before" ] && echo "カーネルが新しくなりました。再起動すると使われます。起動できなければ、GRUB の「前のカーネル」で起動できます。"
@@ -56,7 +63,7 @@ case "$cmd" in
     ;;
   status)
     echo "入っている版: $(version)"
-    new=$(find /etc -name '*.pacnew' 2>/dev/null | sort)
+    new=$(find /etc -name '*.pacnew' 2>/dev/null | sort | grep -v -x -F -f <(noupgrade_pacnew))
     if [ -n "$new" ]; then
       echo "更新が横に置いていった、新しい版の設定ファイル(自分の直したものと見比べて、取り込んでください):"
       echo "$new" | sed 's/^/  /'
